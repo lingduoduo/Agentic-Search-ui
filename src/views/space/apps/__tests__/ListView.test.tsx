@@ -29,9 +29,9 @@ describe("ListView", () => {
     );
 
     const gallery = screen.getByRole("region", { name: "Artworks" });
-    expect(within(gallery).getAllByRole("listitem")).toHaveLength(13);
+    expect(within(gallery).getAllByRole("listitem")).toHaveLength(49);
     // One spelling per artist, so the count does not split anyone in two.
-    expect(within(gallery).getByText("13 works · 8 artists")).toBeInTheDocument();
+    expect(within(gallery).getByText("49 works · 16 artists")).toBeInTheDocument();
 
     const venus = within(gallery).getByRole("img", {
       name: "The Birth of Venus by Sandro Botticelli",

@@ -99,7 +99,7 @@ src/
 ├── main.tsx          # Entry: loads the styles, mounts App
 ├── App.tsx           # Creates the router, renders RouterProvider
 ├── assets/
-│   ├── images/       # Images, including the artworks (`Title-Artist.webp`)
+│   ├── images/       # Images, including the artworks (`Title-Artist.png`)
 │   └── styles/       # styles.scss (theme variables at the top) and tailwind.css
 ├── components/       # Reusable UI, admin panels and debug inspectors
 ├── config/           # Route names and paths, search constants, the artworks list
@@ -124,13 +124,13 @@ src/
   `--accent` for links and borders, the deeper `--accent-fill` behind white
   button text.
 - **Assets.** Vite bundles only the files that code references. The exception is
-  the gallery: every `.webp` in `src/assets/images/` appears on `/space/apps`,
-  with the title and artist taken from `Title-Artist.webp` (split on the first
+  the gallery: every `.png` in `src/assets/images/` appears on `/space/apps`,
+  with the title and artist taken from `Title-Artist.png` (split on the first
   hyphen). Spell each artist the same way in every file, and keep images at most
   1200px wide:
 
   ```bash
-  cwebp -q 80 -resize 1200 0 painting.png -o "src/assets/images/Primavera-Sandro Botticelli.webp"
+  sips --resampleWidth 1200 "src/assets/images/Primavera-Sandro Botticelli.png"
   ```
 
 ## Checks

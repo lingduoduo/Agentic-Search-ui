@@ -540,11 +540,14 @@ describe("App admin page", () => {
   });
 });
 
+/** The lazy Apps page imports every gallery PNG, which takes over a second in jsdom. */
+const APPS_PAGE_LOAD = { timeout: 3000 };
+
 /** Opens an app the way a user does: Apps in the sidebar, then its card. */
 async function openApp(name: RegExp) {
   const nav = screen.getByRole("navigation", { name: /surfaces/i });
   await userEvent.click(within(nav).getByRole("link", { name: "Apps" }));
-  const list = await screen.findByRole("region", { name: "Apps" });
+  const list = await screen.findByRole("region", { name: "Apps" }, APPS_PAGE_LOAD);
   await userEvent.click(within(list).getByRole("link", { name }));
 }
 
@@ -637,7 +640,7 @@ describe("page navigation", () => {
     expect(assistant).toHaveAttribute("href", "/space/apps/assist");
     expect(assistant).toHaveAttribute("aria-current", "page");
     await userEvent.click(apps);
-    const list = await screen.findByRole("region", { name: "Apps" });
+    const list = await screen.findByRole("region", { name: "Apps" }, APPS_PAGE_LOAD);
     expect(within(list).getByRole("link", { name: /chat/i })).toHaveAttribute(
       "href",
       "/space/apps/chat",

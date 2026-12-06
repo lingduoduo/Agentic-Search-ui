@@ -13,6 +13,14 @@ const entry = (filename: string, extra: Partial<UploadFileView> = {}): UploadFil
   status: "waiting",
   error: null,
   document_count: 0,
+  size: 3,
+  segment_count: 0,
+  completed_segment_count: 0,
+  processing_started_at: null,
+  parsing_completed_at: null,
+  splitting_completed_at: null,
+  indexing_completed_at: null,
+  completed_at: null,
   ...extra,
 });
 
@@ -65,7 +73,18 @@ describe("UploadDialog", () => {
     const status = vi
       .spyOn(api, "getDocumentsStatus")
       .mockResolvedValueOnce(
-        batch([entry("notes.txt", { status: "parsing" }), entry("bad.jsonl")], false),
+        batch(
+          [
+            entry("notes.txt", {
+              status: "indexing",
+              size: 2048,
+              segment_count: 3,
+              completed_segment_count: 1,
+            }),
+            entry("bad.jsonl", { status: "parsing" }),
+          ],
+          false,
+        ),
       )
       .mockResolvedValueOnce(
         batch(
@@ -83,14 +102,23 @@ describe("UploadDialog", () => {
     await user.upload(screen.getByLabelText("Files"), files);
     await user.click(screen.getByRole("button", { name: "Upload" }));
 
-    expect(create).toHaveBeenCalledWith("kb", files);
+    // The compact dialog always processes automatically: no rule.
+    expect(create).toHaveBeenCalledWith("kb", files, undefined);
     const progress = await screen.findByRole("list", { name: "Upload progress" });
-    expect(await within(progress).findByText("Processing")).toBeInTheDocument();
+    expect(await within(progress).findByText("Indexing · 1 / 3 passages")).toBeInTheDocument();
+    expect(within(progress).getByText("2.0 KB")).toBeInTheDocument();
+    const stored = within(progress).getByRole("progressbar", {
+      name: "notes.txt: passages stored",
+    });
+    expect(stored).toHaveAttribute("value", "1");
+    expect(stored).toHaveAttribute("max", "3");
+    expect(within(progress).getByText("Reading")).toBeInTheDocument();
     expect(onUploaded).not.toHaveBeenCalled();
 
     await act(() => vi.advanceTimersByTimeAsync(BATCH_POLL_MS));
 
     expect(await within(progress).findByText("Added · 3 documents")).toBeInTheDocument();
+    expect(within(progress).queryByRole("progressbar")).not.toBeInTheDocument();
     expect(within(progress).getByText("Failed")).toBeInTheDocument();
     expect(within(progress).getByText("Line 1: not valid JSON.")).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent("Done: 3 documents added.");

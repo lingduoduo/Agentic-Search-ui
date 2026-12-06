@@ -15,6 +15,8 @@ const dataset = (name: string): DatasetView => ({
   managed: true,
   description: null,
   updated_at: null,
+  character_count: null,
+  hit_count: null,
 });
 afterEach(() => vi.restoreAllMocks());
 

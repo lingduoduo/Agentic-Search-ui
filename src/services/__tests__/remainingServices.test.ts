@@ -317,6 +317,24 @@ describe("document upload", () => {
     expect((init.body as FormData).getAll("files")).toHaveLength(2);
     // The browser sets the multipart boundary; a JSON Content-Type would break it.
     expect(new Headers(init.headers).has("Content-Type")).toBe(false);
+    // No rule: the backend processes the files automatically.
+    expect((init.body as FormData).has("process_type")).toBe(false);
+  });
+
+  it("sends a custom rule as JSON beside the files", async () => {
+    mockFetch.mockResolvedValue(
+      new Response(JSON.stringify({ batch: "b1", files: [], done: false })),
+    );
+    const rule = {
+      pre_process_rule: [{ id: "remove_extra_space" as const, enabled: true }],
+      segment: { separators: ["\n\n"], chunk_size: 200, chunk_overlap: 20 },
+    };
+
+    await data.createDocuments("kb", [new File(["one"], "a.txt")], rule);
+
+    const body = mockFetch.mock.calls[0][1].body as FormData;
+    expect(body.get("process_type")).toBe("custom");
+    expect(JSON.parse(body.get("rule") as string)).toEqual(rule);
   });
 });
 

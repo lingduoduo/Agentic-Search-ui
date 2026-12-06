@@ -166,6 +166,9 @@ export function ListView({
               <th scope="col">Source</th>
               <th scope="col">Access</th>
               <th scope="col">Characters</th>
+              <th scope="col" title="Times search tests returned it">
+                Hits
+              </th>
               <th scope="col">Status</th>
               {managed && <th scope="col">Enabled</th>}
               {managed && <th scope="col" aria-label="Actions" />}
@@ -190,11 +193,12 @@ export function ListView({
                   title={
                     doc.contents == null
                       ? undefined
-                      : `${doc.contents.length.toLocaleString()} characters`
+                      : `${doc.character_count.toLocaleString()} characters`
                   }
                 >
-                  {doc.contents == null ? "—" : `${(doc.contents.length / 1000).toFixed(1)}k`}
+                  {doc.contents == null ? "—" : `${(doc.character_count / 1000).toFixed(1)}k`}
                 </td>
+                <td data-column="hits">{doc.hit_count ?? "—"}</td>
                 <td>
                   <span className="datasets-document-status" data-enabled={doc.enabled}>
                     {doc.enabled ? "Available" : "Disabled"}

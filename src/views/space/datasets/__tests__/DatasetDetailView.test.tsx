@@ -324,6 +324,43 @@ describe("DatasetDetailView management", () => {
     expect(load).toHaveBeenCalledTimes(3);
   });
 
+  it("renames a document with the dedicated modal and refreshes the list", async () => {
+    vi.spyOn(api, "getDataset").mockResolvedValue(managedDataset);
+    const load = vi.spyOn(api, "getDatasetDocuments").mockResolvedValue(page([managedDoc("a")]));
+    vi.spyOn(api, "getDocument").mockResolvedValue(managedDoc("a"));
+    const update = vi
+      .spyOn(api, "updateDocument")
+      .mockRejectedValueOnce(new Error("Please try again."))
+      .mockResolvedValue(managedDoc("a", { title: "New name" }));
+    renderView();
+    await userEvent.click(await screen.findByRole("button", { name: "Rename Title a" }));
+    const dialog = screen.getByRole("dialog", { name: "Rename Document" });
+    const input = await within(dialog).findByLabelText("Document Name");
+    await waitFor(() => expect(input).toHaveValue("Title a"));
+    expect(input).toHaveAttribute("maxlength", "100");
+    await userEvent.clear(input);
+    await userEvent.type(input, "   ");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    expect(within(dialog).getByRole("alert")).toHaveTextContent(
+      "The document name cannot be empty.",
+    );
+    expect(update).not.toHaveBeenCalled();
+    await userEvent.clear(input);
+    await userEvent.type(input, "  New name  ");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent("Please try again.");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    expect(update).toHaveBeenLastCalledWith("demo", "row-a", { title: "New name" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(load).toHaveBeenCalledTimes(2);
+    await userEvent.click(screen.getByRole("button", { name: "Rename Title a" }));
+    await userEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel" }),
+    );
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(update).toHaveBeenCalledTimes(2);
+  });
+
   it("does not save a blank document title", async () => {
     vi.spyOn(api, "getDataset").mockResolvedValue(managedDataset);
     vi.spyOn(api, "getDatasetDocuments").mockResolvedValue(page([managedDoc("a")]));

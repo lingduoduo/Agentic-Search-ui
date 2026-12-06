@@ -7,6 +7,7 @@ import { KeywordSearch } from "../../../../components/KeywordSearch";
 import { updateDocument } from "../../../../services/api";
 import type { DatasetDocumentView } from "../../../../models";
 import { routePath } from "../../../../config/routes";
+import { UpdateDocumentNameModal } from "./components/UpdateDocumentNameModal";
 import { DocumentDialog } from "./DocumentDialog";
 import { UploadDialog } from "./UploadDialog";
 import { Dialog } from "../Dialog";
@@ -41,6 +42,7 @@ export function ListView({
     pageSize,
   );
   const [openDocument, setOpenDocument] = useState<string | null>(null);
+  const [renamingDocument, setRenamingDocument] = useState<string | null>(null);
   const [testing, setTesting] = useState(false);
   const [deleting, setDeleting] = useState<ReadonlySet<string>>(new Set());
   const [uploading, setUploading] = useState(false);
@@ -224,11 +226,20 @@ export function ListView({
                     <button
                       type="button"
                       className="btn-ghost btn-sm"
+                      aria-label={`Rename ${doc.title ?? doc.id ?? "document"}`}
+                      disabled={!doc.document_id || deleting.has(doc.document_id)}
+                      onClick={() => setRenamingDocument(doc.document_id)}
+                    >
+                      Rename
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-ghost btn-sm"
                       aria-label={`Edit ${doc.title ?? doc.id ?? "document"}`}
                       disabled={!doc.document_id || deleting.has(doc.document_id)}
                       onClick={() => setOpenDocument(doc.document_id)}
                     >
-                      Rename / edit
+                      Edit
                     </button>
                     <button
                       type="button"
@@ -269,6 +280,15 @@ export function ListView({
       )}
       {uploading && (
         <UploadDialog datasetName={name} onClose={() => setUploading(false)} onUploaded={changed} />
+      )}
+      {renamingDocument && (
+        <UpdateDocumentNameModal
+          key={`${name}/${renamingDocument}`}
+          datasetName={name}
+          documentId={renamingDocument}
+          onClose={() => setRenamingDocument(null)}
+          onChanged={changed}
+        />
       )}
       {openDocument && (
         <DocumentDialog

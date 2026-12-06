@@ -111,6 +111,27 @@ export function SearchTestPanel({ datasetName }: { datasetName: string }) {
                 <small>
                   <code>{result.id ?? "—"}</code> · {result.source ?? "No source"}
                 </small>
+                <small className="datasets-search__result-meta">
+                  {[
+                    `#${result.position + 1}`,
+                    result.filename,
+                    `${result.character_count.toLocaleString()} characters`,
+                    result.hit_count === null
+                      ? ""
+                      : `${result.hit_count} hit${result.hit_count === 1 ? "" : "s"}`,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </small>
+                {result.keywords.length > 0 && (
+                  <ul className="datasets-search__keywords" aria-label="Matched keywords">
+                    {result.keywords.map((keyword) => (
+                      <li key={keyword} className="route-pill">
+                        {keyword}
+                      </li>
+                    ))}
+                  </ul>
+                )}
                 <p>{result.contents ?? ""}</p>
               </li>
             ))}

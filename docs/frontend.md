@@ -331,7 +331,8 @@ edit dialog, after a confirmation. Saving or deleting reloads from page 1.
 registered in the backend's `data/corpora.json`, from `GET /api/datasets`
 (20 at a time; **Load more** appends the next page and skips any already shown).
 Each card shows the source label results cite, the registered name, domain,
-document count and the file path on the server, and links to the corpus's page.
+document count (and, for a managed dataset, its characters and search-test hits)
+and the file path on the server, and links to the corpus's page.
 **Serving** marks the corpora the in-process retriever
 (`AGENTIC_SEARCH_EMBEDDED_RETRIEVAL`) loaded; with a separate retrieval server
 (port 8001) the API cannot tell which corpus it serves, so no card is marked.
@@ -341,7 +342,8 @@ name, label or domain; it runs on Enter and lives in the URL (`?search_word=`,
 via `useKeywordSearch`).
 
 A corpus's page (`/space/datasets/:name`) shows its card and a table of its
-documents (ID, title, contents, source, access list) from
+documents (ID, title, contents, source, access list, characters, and hits: how
+many search tests returned it, managed datasets only) from
 `GET /api/datasets/{name}/documents`, 20 rows a page with Prev/Next. The page
 and the search (over titles and contents) are in the URL (`?current_page=`,
 `?search_word=`), and a new search starts again from page 1. A missing file is a
@@ -364,16 +366,26 @@ restarts; the in-process retriever rebuilds at once.
 **Add documents** (managed datasets) opens `UploadDialog`: up to 20 `.jsonl`,
 `.txt` or `.md` files of at most 10 MB each, checked before uploading with the
 backend's own rules. `.jsonl` lines become documents as written; text files are
-split into passages of about 300 words. `createDocuments` returns a batch at
-once and the backend processes the files in the background; `useDocumentBatch`
-polls `getDocumentsStatus` every second until every file is added or failed
-(a failed file adds nothing and shows why), then the table reloads.
+split into passages of about 300 words. **Add files** (`CreateView`) is the same
+upload in steps, whose **Processing settings** step (`ProcessingSettings`)
+offers **Custom** splitting for text files: passage size and overlap in words,
+separators one a line (`\n` for a line break; text no separator breaks is cut
+between words), and clean-up (collapse extra spaces and blank lines, remove URLs
+and email addresses). It is checked against the backend's limits before
+uploading and sent as `createDocuments`'s `rule`; automatic sends none.
+`createDocuments` returns a batch at once and the backend processes the files in
+the background; `useDocumentBatch` polls `getDocumentsStatus` every second until
+every file is added or failed, showing each file's size and stage (reading,
+splitting, indexing with passages stored out of the total, and how long it took).
+A failed file adds nothing and shows why; then the table reloads.
 
 **Search test** (`SearchTestPanel`, any dataset whose file is on disk) runs a
 query against that dataset alone with `hit`: the backend indexes the dataset's
 enabled documents with TF-IDF for each test, so edits show at once whatever the
 retrieval server serves. Results list title (or id), score (cosine similarity,
-0–1), id, source and the start of the text, with the count and latency. Every
+0–1), id, source, position in the dataset, file, characters, hits (managed
+datasets: each result counts as one) and the query terms it matched, then the
+start of the text, with the count and latency. Every
 test is logged; **Recent queries** (`getDatasetQueries`, newest first) run
 again with their result count on click, and a failure to load them only hides
 the list.

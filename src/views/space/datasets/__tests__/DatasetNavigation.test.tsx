@@ -18,6 +18,8 @@ const dataset = {
   served: true,
   description: null,
   updated_at: null,
+  character_count: null,
+  hit_count: null,
 };
 function Navigation() {
   const navigate = useNavigate();
@@ -62,6 +64,9 @@ beforeEach(() => {
         acl: [],
         enabled: true,
         updated_at: null,
+        position: 0,
+        character_count: "Document text".length,
+        hit_count: null,
       },
     ],
     paginator: {

@@ -17,6 +17,8 @@ const dataset = {
   managed: false,
   description: null,
   updated_at: null,
+  character_count: null,
+  hit_count: null,
 };
 
 const managedDataset = {
@@ -35,6 +37,9 @@ const doc = (id: string, extra: Partial<DatasetDocumentView> = {}): DatasetDocum
   document_id: null,
   enabled: true,
   updated_at: null,
+  position: 0,
+  character_count: `Contents of ${id}`.length,
+  hit_count: null,
   ...extra,
 });
 
@@ -370,12 +375,12 @@ describe("DatasetDetailView management", () => {
 });
 
 describe("document list sample consolidation", () => {
-  it("shows page positions, character counts and enabled status from real document fields", async () => {
+  it("shows page positions, character and hit counts and enabled status from real document fields", async () => {
     vi.spyOn(api, "getDataset").mockResolvedValue(managedDataset);
     vi.spyOn(api, "getDatasetDocuments").mockResolvedValue(
       page(
         [
-          managedDoc("a", { contents: "x".repeat(1200) }),
+          managedDoc("a", { contents: "x".repeat(1200), character_count: 1200, hit_count: 4 }),
           managedDoc("b", { enabled: false, contents: null }),
         ],
         2,
@@ -386,6 +391,9 @@ describe("document list sample consolidation", () => {
     await screen.findByRole("table");
     expect(within(rows()[0]).getByText("21")).toBeInTheDocument();
     expect(within(rows()[0]).getByText("1.2k")).toBeInTheDocument();
+    expect(
+      within(rows()[0]).getByText("4", { selector: '[data-column="hits"]' }),
+    ).toBeInTheDocument();
     expect(within(rows()[0]).getByText("Available")).toBeInTheDocument();
     expect(within(rows()[1]).getByText("22")).toBeInTheDocument();
     expect(

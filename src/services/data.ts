@@ -9,6 +9,7 @@ import type {
   DatasetView,
   HitRequest,
   HitResponse,
+  ProcessRule,
   RetrievalStatusView,
   UpdateDatasetRequest,
   UpdateDocumentRequest,
@@ -92,10 +93,21 @@ export function deleteDocument(name: string, documentId: string): Promise<void> 
   return del<void>(documentUrl(name, documentId));
 }
 
-/** Upload .jsonl, .txt or .md files; they are processed in the background. */
-export function createDocuments(name: string, files: File[]): Promise<DocumentBatchView> {
+/**
+ * Upload .jsonl, .txt or .md files; they are processed in the background. A
+ * `rule` splits the text files your way; without one they are split automatically.
+ */
+export function createDocuments(
+  name: string,
+  files: File[],
+  rule?: ProcessRule,
+): Promise<DocumentBatchView> {
   const body = new FormData();
   files.forEach((file) => body.append("files", file));
+  if (rule) {
+    body.append("process_type", "custom");
+    body.append("rule", JSON.stringify(rule));
+  }
   return post<DocumentBatchView>(`${datasetUrl(name)}/documents`, { body });
 }
 

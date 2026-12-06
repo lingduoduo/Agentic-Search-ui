@@ -17,6 +17,8 @@ const page = (name: string): DatasetPage => ({
       managed: false,
       description: null,
       updated_at: null,
+      character_count: null,
+      hit_count: null,
     },
   ],
   paginator: { current_page: 1, page_size: 20, total_page: 1, total_record: 1 },

@@ -40,6 +40,12 @@ function DatasetHeading({ dataset }: { dataset: DatasetView }) {
             dataset.name,
             dataset.domain,
             dataset.docs === null ? "" : `${dataset.docs.toLocaleString()} docs`,
+            dataset.character_count === null
+              ? ""
+              : `${dataset.character_count.toLocaleString()} characters`,
+            dataset.hit_count === null
+              ? ""
+              : `${dataset.hit_count.toLocaleString()} hit${dataset.hit_count === 1 ? "" : "s"}`,
           ]
             .filter(Boolean)
             .join(" · ")}

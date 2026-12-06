@@ -1,8 +1,14 @@
 import { useEffect, useId, useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import { createDocuments } from "../../../../services/api";
-import type { DocumentBatchView } from "../../../../models";
+import type { DocumentBatchView, UploadFileView } from "../../../../models";
 import { useDocumentBatch } from "../../../../hooks/useDataset";
+import {
+  DEFAULT_PROCESSING,
+  ProcessingSettings,
+  checkProcessing,
+  toRule,
+} from "./ProcessingSettings";
 
 // Mirrors the backend's limits, so a bad pick is caught before uploading.
 const EXTENSIONS = [".jsonl", ".txt", ".md"];
@@ -11,10 +17,25 @@ export const MAX_BYTES = 10 * 1024 * 1024;
 
 const STATUS_LABELS = {
   waiting: "Waiting",
-  parsing: "Processing",
+  parsing: "Reading",
+  splitting: "Splitting",
+  indexing: "Indexing",
   completed: "Added",
   error: "Failed",
 } as const;
+
+export function formatSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+/** How long a finished file took, from its stage times. */
+function duration(file: UploadFileView): string {
+  if (!file.processing_started_at || !file.completed_at) return "";
+  const ms = Date.parse(file.completed_at) - Date.parse(file.processing_started_at);
+  return Number.isFinite(ms) ? `took ${(Math.max(ms, 0) / 1000).toFixed(1)} s` : "";
+}
 
 const messageOf = (cause: unknown, fallback: string) =>
   cause instanceof Error ? cause.message : fallback;
@@ -48,6 +69,7 @@ export function UploadForm({
   const fileId = useId();
   const [reviewing, setReviewing] = useState(false);
   const [files, setFiles] = useState<File[]>([]);
+  const [processing, setProcessing] = useState(DEFAULT_PROCESSING);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
   const [accepted, setAccepted] = useState<DocumentBatchView | null>(null);
@@ -64,10 +86,15 @@ export function UploadForm({
       setReviewing(true);
       return;
     }
+    const invalid = checkProcessing(processing);
+    if (invalid) {
+      setError(invalid);
+      return;
+    }
     setUploading(true);
     setError("");
     try {
-      setAccepted(await createDocuments(datasetName, files));
+      setAccepted(await createDocuments(datasetName, files, toRule(processing)));
     } catch (cause) {
       setError(messageOf(cause, "Unable to upload the files."));
     } finally {
@@ -98,7 +125,8 @@ export function UploadForm({
           </div>
         </BatchProgress>
       ) : (
-        <form onSubmit={handleSubmit}>
+        // Our checks name the limits; the browser's own would block them.
+        <form noValidate onSubmit={handleSubmit}>
           <div
             className="tool-field"
             hidden={reviewing}
@@ -118,25 +146,32 @@ export function UploadForm({
             />
             <span className="tool-field-desc">
               .jsonl: one document per line with contents (or text), and optional id, title and
-              metadata. .txt and .md: split into passages of about 300 words. Up to {MAX_FILES}{" "}
-              files, 10 MB each.
+              metadata. .txt and .md: split into passages of about 300 words
+              {review ? ", or as you choose in the next step" : ""}. Up to {MAX_FILES} files, 10 MB
+              each.
             </span>
           </div>
           {reviewing && (
-            <div className="tool-field">
-              <h3>Automatic processing</h3>
-              <ul>
-                {files.map((file, index) => (
-                  <li key={`${file.name}-${index}`}>
-                    {file.name} · {(file.size / 1024).toFixed(2)} KB
-                  </li>
-                ))}
-              </ul>
-              <p className="tool-field-desc">
-                JSONL keeps one document per line. Text and Markdown are split into passages of
-                about 300 words.
-              </p>
-            </div>
+            <>
+              <ProcessingSettings
+                value={processing}
+                disabled={uploading}
+                onChange={(value) => {
+                  setProcessing(value);
+                  setError("");
+                }}
+              />
+              <div className="tool-field">
+                <h3>Files</h3>
+                <ul>
+                  {files.map((file, index) => (
+                    <li key={`${file.name}-${index}`}>
+                      {file.name} · {formatSize(file.size)}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </>
           )}
           {error && (
             <p className="form-error" role="alert">
@@ -199,7 +234,17 @@ function BatchProgress({
               {STATUS_LABELS[file.status] ?? file.status}
               {file.status === "completed" &&
                 ` · ${file.document_count} document${file.document_count === 1 ? "" : "s"}`}
+              {file.status === "indexing" &&
+                ` · ${file.completed_segment_count} / ${file.segment_count} passages`}
             </span>
+            <small>{[formatSize(file.size), duration(file)].filter(Boolean).join(" · ")}</small>
+            {file.status === "indexing" && (
+              <progress
+                aria-label={`${file.filename}: passages stored`}
+                max={Math.max(file.segment_count, 1)}
+                value={file.completed_segment_count}
+              />
+            )}
             {file.error && <small>{file.error}</small>}
           </li>
         ))}

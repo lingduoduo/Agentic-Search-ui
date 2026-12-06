@@ -17,6 +17,8 @@ const demo: DatasetView = {
   managed: true,
   description: "Curated ML docs",
   updated_at: "2026-11-12T00:00:00Z",
+  character_count: null,
+  hit_count: null,
 };
 const scifact: DatasetView = {
   name: "scifact",
@@ -29,6 +31,8 @@ const scifact: DatasetView = {
   managed: false,
   description: null,
   updated_at: null,
+  character_count: null,
+  hit_count: null,
 };
 
 const page = (list: DatasetView[], current_page = 1, total_page = 1): DatasetPage => ({

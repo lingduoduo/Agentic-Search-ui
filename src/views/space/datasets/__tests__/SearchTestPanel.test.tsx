@@ -16,8 +16,26 @@ const response = (extra: Partial<HitResponse> = {}): HitResponse => ({
       contents: "Dense retrieval encodes queries as vectors.",
       source: "Vector Search Docs",
       score: 0.61234,
+      document_id: "row-1",
+      position: 2,
+      character_count: 1234,
+      hit_count: 1,
+      filename: "guide.md",
+      keywords: ["dense", "retrieval"],
     },
-    { id: "doc_009", title: null, contents: "Hybrid.", source: null, score: 0.1 },
+    {
+      id: "doc_009",
+      title: null,
+      contents: "Hybrid.",
+      source: null,
+      score: 0.1,
+      document_id: null,
+      position: 8,
+      character_count: 7,
+      hit_count: null,
+      filename: null,
+      keywords: [],
+    },
   ],
   ...extra,
 });
@@ -51,12 +69,23 @@ describe("SearchTestPanel", () => {
     expect(await screen.findByRole("status")).toHaveTextContent(
       "2 results for “dense retrieval” in 4.2 ms",
     );
-    const items = within(screen.getByRole("list", { name: "Search test results" })).getAllByRole(
-      "listitem",
-    );
+    // Direct children only: each result holds its own list of keywords.
+    const items = Array.from(
+      screen.getByRole("list", { name: "Search test results" }).children,
+    ) as HTMLElement[];
     expect(items[0]).toHaveTextContent("Dense Retrieval with FAISS");
     expect(items[0]).toHaveTextContent("0.612");
     expect(items[0]).toHaveTextContent("doc_001 · Vector Search Docs");
+    expect(items[0]).toHaveTextContent("#3 · guide.md · 1,234 characters · 1 hit");
+    expect(
+      within(within(items[0]).getByRole("list", { name: "Matched keywords" }))
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual(["dense", "retrieval"]);
+    // Unmanaged: no file, no hit count, and no keywords list when none matched.
+    expect(items[1]).toHaveTextContent("#9 · 7 characters");
+    expect(items[1]).not.toHaveTextContent("hit");
+    expect(within(items[1]).queryByRole("list")).not.toBeInTheDocument();
     expect(items[1]).toHaveTextContent("doc_009"); // untitled: falls back to the id
     expect(items[1]).toHaveTextContent("No source");
     expect(await screen.findByRole("button", { name: "dense retrieval" })).toBeInTheDocument();

@@ -28,6 +28,10 @@ export interface DatasetView {
   /** Managed datasets only. */
   description: string | null;
   updated_at: string | null;
+  /** Managed datasets only: characters across its documents. */
+  character_count: number | null;
+  /** Managed datasets only: how many times search tests returned its documents. */
+  hit_count: number | null;
 }
 
 export interface CreateDatasetRequest {
@@ -78,6 +82,11 @@ export interface DatasetDocumentView {
   /** Disabled documents stay in the dataset but search does not see them. */
   enabled: boolean;
   updated_at: string | null;
+  /** Order in the dataset, from 0 (an unmanaged corpus's file line); deletes leave gaps. */
+  position: number;
+  character_count: number;
+  /** Search tests that returned it; null for an unmanaged corpus. */
+  hit_count: number | null;
 }
 
 export interface DatasetDocumentPage {
@@ -85,14 +94,40 @@ export interface DatasetDocumentPage {
   paginator: Paginator;
 }
 
+/** Clean-up applied to .txt and .md text before it is split. */
+export type PreProcessRuleId = "remove_extra_space" | "remove_url_and_email";
+
+/** A custom upload's processing rule (`createDocuments`); sizes count words. */
+export interface ProcessRule {
+  pre_process_rule: { id: PreProcessRuleId; enabled: boolean }[];
+  segment: {
+    /** Split on these, coarsest first; each 1–20 characters. */
+    separators: string[];
+    /** 50–2000. */
+    chunk_size: number;
+    /** Under half of chunk_size. */
+    chunk_overlap: number;
+  };
+}
+
 /** One file of an upload batch. */
 export interface UploadFileView {
   filename: string;
-  /** waiting -> parsing -> completed | error */
-  status: "waiting" | "parsing" | "completed" | "error";
+  status: "waiting" | "parsing" | "splitting" | "indexing" | "completed" | "error";
   /** Why the file was rejected (whole file: none of its documents were added). */
   error: string | null;
   document_count: number;
+  /** Bytes uploaded. */
+  size: number;
+  /** Passages the file was split into, and how many are stored so far. */
+  segment_count: number;
+  completed_segment_count: number;
+  /** When each stage finished; null until it has. */
+  processing_started_at: string | null;
+  parsing_completed_at: string | null;
+  splitting_completed_at: string | null;
+  indexing_completed_at: string | null;
+  completed_at: string | null;
 }
 
 /** An upload's per-file progress (`getDocumentsStatus`). */
@@ -117,6 +152,17 @@ export interface HitResult {
   source: string | null;
   /** TF-IDF cosine similarity, 0–1. */
   score: number;
+  /** The store's id; null for an unmanaged corpus. */
+  document_id: string | null;
+  /** Order in the dataset, from 0. */
+  position: number;
+  character_count: number;
+  /** Search tests that returned it, this one included; null for an unmanaged corpus. */
+  hit_count: number | null;
+  /** The uploaded file it came from. */
+  filename: string | null;
+  /** The query's terms that occur in it (lowercase, stop words left out). */
+  keywords: string[];
 }
 
 export interface HitResponse {

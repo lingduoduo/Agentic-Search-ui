@@ -213,6 +213,65 @@ export const patch = <T>(url: string, options: FetchOptionType = {}) =>
 export const del = <T>(url: string, options: FetchOptionType = {}) =>
   request<T>(url, { ...options, method: "DELETE" });
 
+export type UploadOptions = RequestOptions & {
+  /** The share of the body sent so far, from 0 to 1. */
+  onProgress?: (fraction: number) => void;
+};
+
+/**
+ * POSTs form data like `post`, reporting how much has been sent. fetch cannot
+ * report request-body progress, so this uses XMLHttpRequest. No timeout: a large
+ * upload on a slow link can take longer than a plain request.
+ */
+export const upload = <T>(
+  url: string,
+  body: FormData,
+  { signal, onProgress }: UploadOptions = {},
+): Promise<T> =>
+  new Promise<T>((resolve, reject) => {
+    signal?.throwIfAborted();
+    const xhr = new XMLHttpRequest();
+    const abort = () => xhr.abort();
+    signal?.addEventListener("abort", abort, { once: true });
+    const settle = (finish: () => Promise<T>) => {
+      signal?.removeEventListener("abort", abort);
+      finish().then(resolve, reject);
+    };
+
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable && event.total > 0) onProgress?.(event.loaded / event.total);
+    };
+    xhr.onabort = () => settle(() => Promise.reject(signal?.reason));
+    xhr.onerror = () =>
+      settle(() =>
+        Promise.reject(
+          new RequestError(
+            "Unable to connect to the server. Check your connection and try again.",
+            undefined,
+            "NETWORK_ERROR",
+          ),
+        ),
+      );
+    // Read the answer the way fetch's is read, so errors and envelopes match.
+    xhr.onload = () =>
+      settle(async () => {
+        const response = new Response(xhr.status === 204 ? null : xhr.responseText, {
+          status: xhr.status,
+        });
+        if (!response.ok) {
+          const error = await readHttpError(response);
+          // Any 401 means the session cookie no longer works.
+          if (response.status === 401) clearCredential();
+          throw error;
+        }
+        return readJson<T>(response);
+      });
+
+    xhr.open("POST", apiPrefix + url);
+    xhr.withCredentials = BASE_FETCH_OPTIONS.credentials === "include";
+    xhr.send(body);
+  });
+
 // One SSE block: its `data:` lines joined, parsed as JSON. Comment-only blocks
 // (the backend's `: keepalive`) have no data and yield nothing.
 const parseEvent = <T>(block: string): T | undefined => {

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SESSION_CLEARED_EVENT } from "../../config/session";
-import { RequestError, get, patch, post, stream } from "../request";
+import { RequestError, get, patch, post, stream, upload } from "../request";
+import { lastXhr, stubXhr } from "./fakeXhr";
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 
@@ -286,5 +287,91 @@ describe("shared response codes", () => {
   ])("assigns a fallback business code for HTTP %i", async (status, code) => {
     stubFetch(() => json({ detail: "Request rejected" }, status));
     await expect(get("/api/example")).rejects.toMatchObject({ status, code });
+  });
+});
+
+describe("upload", () => {
+  const form = () => {
+    const body = new FormData();
+    body.append("files", new File(["one"], "a.txt"));
+    return body;
+  };
+
+  it("posts the form with the session cookie and reports progress", async () => {
+    stubXhr();
+    const onProgress = vi.fn();
+    const pending = upload("/api/datasets/kb/documents", form(), { onProgress });
+    const xhr = lastXhr();
+    expect(xhr.method).toBe("POST");
+    expect(xhr.url).toBe("/api/datasets/kb/documents");
+    expect(xhr.body).toBeInstanceOf(FormData);
+    // Same-origin requests carry the cookie without it.
+    expect(xhr.withCredentials).toBe(false);
+
+    xhr.progress(25, 100);
+    xhr.progress(100, 100);
+    xhr.respond(200, { batch: "b1" });
+
+    await expect(pending).resolves.toEqual({ batch: "b1" });
+    expect(onProgress.mock.calls).toEqual([[0.25], [1]]);
+  });
+
+  it("includes the cookie in direct mode", async () => {
+    vi.stubEnv("VITE_API_BASE_URL", "http://127.0.0.1:7860");
+    vi.resetModules();
+    const direct = await import("../request");
+    stubXhr();
+    void direct.upload("/api/x", form());
+    expect(lastXhr().url).toBe("http://127.0.0.1:7860/api/x");
+    expect(lastXhr().withCredentials).toBe(true);
+  });
+
+  it("reads errors like other requests and signs out on a 401", async () => {
+    stubXhr();
+    const failed = upload("/api/x", form());
+    lastXhr().respond(422, { detail: "Too many files." });
+    await expect(failed).rejects.toMatchObject({
+      message: "Too many files.",
+      status: 422,
+      code: "validate_error",
+    });
+
+    const cleared = vi.fn();
+    window.addEventListener(SESSION_CLEARED_EVENT, cleared);
+    const unauthorized = upload("/api/x", form());
+    lastXhr().respond(401, { detail: "Unauthorized" });
+    await expect(unauthorized).rejects.toBeInstanceOf(RequestError);
+    window.removeEventListener(SESSION_CLEARED_EVENT, cleared);
+    expect(cleared).toHaveBeenCalledOnce();
+  });
+
+  it("rejects a failed envelope, a network error and a 2xx that is not JSON", async () => {
+    stubXhr();
+    const envelope = upload("/api/x", form());
+    lastXhr().respond(200, { code: "fail", message: "Disk full.", data: null });
+    await expect(envelope).rejects.toThrow("Disk full.");
+
+    const offline = upload("/api/x", form());
+    lastXhr().onerror?.();
+    await expect(offline).rejects.toMatchObject({ code: "NETWORK_ERROR" });
+
+    const garbled = upload("/api/x", form());
+    lastXhr().respond(200, "not json");
+    await expect(garbled).rejects.toMatchObject({ code: "INVALID_JSON" });
+  });
+
+  it("aborts with the caller's reason and does not send when already cancelled", async () => {
+    stubXhr();
+    const controller = new AbortController();
+    const reason = new Error("Dialog closed");
+    const pending = upload("/api/x", form(), { signal: controller.signal });
+    const xhr = lastXhr();
+    controller.abort(reason);
+    await expect(pending).rejects.toBe(reason);
+    expect(xhr.abort).toHaveBeenCalledOnce();
+
+    stubXhr();
+    await expect(upload("/api/x", form(), { signal: controller.signal })).rejects.toBe(reason);
+    expect(() => lastXhr()).toThrow();
   });
 });

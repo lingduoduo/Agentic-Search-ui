@@ -67,7 +67,12 @@ it("reviews selected files before uploading and returns to the document list", a
   expect(await screen.findByText("Done: 1 document added.")).toBeInTheDocument();
   expect(screen.getByText("11 B · took 1.5 s")).toBeInTheDocument();
   // Automatic processing (the default) sends no rule.
-  expect(create).toHaveBeenCalledWith("demo", files, undefined);
+  expect(create).toHaveBeenCalledWith(
+    "demo",
+    files,
+    undefined,
+    expect.objectContaining({ onProgress: expect.any(Function) }),
+  );
   await userEvent.click(screen.getByRole("button", { name: "Back to documents" }));
   expect(await screen.findByText("Document list")).toBeInTheDocument();
 });
@@ -112,13 +117,18 @@ it("uploads with custom processing once its settings are valid", async () => {
   await userEvent.click(screen.getByRole("button", { name: "Upload" }));
 
   expect(await screen.findByText("Done: 1 document added.")).toBeInTheDocument();
-  expect(create).toHaveBeenCalledWith("demo", files, {
-    pre_process_rule: [
-      { id: "remove_extra_space", enabled: false },
-      { id: "remove_url_and_email", enabled: true },
-    ],
-    segment: { separators: ["\n\n", "。"], chunk_size: 200, chunk_overlap: 20 },
-  });
+  expect(create).toHaveBeenCalledWith(
+    "demo",
+    files,
+    {
+      pre_process_rule: [
+        { id: "remove_extra_space", enabled: false },
+        { id: "remove_url_and_email", enabled: true },
+      ],
+      segment: { separators: ["\n\n", "。"], chunk_size: 200, chunk_overlap: 20 },
+    },
+    expect.objectContaining({ onProgress: expect.any(Function) }),
+  );
 });
 
 it("prevents uploading into an unmanaged corpus", async () => {

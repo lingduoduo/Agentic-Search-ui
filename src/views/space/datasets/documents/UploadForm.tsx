@@ -71,6 +71,8 @@ export function UploadForm({
   const [files, setFiles] = useState<File[]>([]);
   const [processing, setProcessing] = useState(DEFAULT_PROCESSING);
   const [uploading, setUploading] = useState(false);
+  /** The share of the files sent, 0–1. */
+  const [sent, setSent] = useState(0);
   const [error, setError] = useState("");
   const [accepted, setAccepted] = useState<DocumentBatchView | null>(null);
 
@@ -92,9 +94,12 @@ export function UploadForm({
       return;
     }
     setUploading(true);
+    setSent(0);
     setError("");
     try {
-      setAccepted(await createDocuments(datasetName, files, toRule(processing)));
+      setAccepted(
+        await createDocuments(datasetName, files, toRule(processing), { onProgress: setSent }),
+      );
     } catch (cause) {
       setError(messageOf(cause, "Unable to upload the files."));
     } finally {
@@ -193,7 +198,11 @@ export function UploadForm({
               </button>
             )}
             <button type="submit" className="btn-primary" disabled={uploading}>
-              {uploading ? "Uploading…" : review && !reviewing ? "Next" : "Upload"}
+              {uploading
+                ? `Uploading… ${Math.round(sent * 100)}%`
+                : review && !reviewing
+                  ? "Next"
+                  : "Upload"}
             </button>
             <button type="button" className="btn-ghost" onClick={onClose}>
               Cancel

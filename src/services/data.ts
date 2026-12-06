@@ -14,7 +14,15 @@ import type {
   UpdateDatasetRequest,
   UpdateDocumentRequest,
 } from "../models";
-import { del, get, patch, post, type RequestOptions } from "../utils/request";
+import {
+  del,
+  get,
+  patch,
+  post,
+  upload,
+  type RequestOptions,
+  type UploadOptions,
+} from "../utils/request";
 
 const datasetUrl = (name: string) => `/api/datasets/${encodeURIComponent(name)}`;
 const documentUrl = (name: string, documentId: string) =>
@@ -96,11 +104,13 @@ export function deleteDocument(name: string, documentId: string): Promise<void> 
 /**
  * Upload .jsonl, .txt or .md files; they are processed in the background. A
  * `rule` splits the text files your way; without one they are split automatically.
+ * `onProgress` follows the bytes sent.
  */
 export function createDocuments(
   name: string,
   files: File[],
   rule?: ProcessRule,
+  init?: UploadOptions,
 ): Promise<DocumentBatchView> {
   const body = new FormData();
   files.forEach((file) => body.append("files", file));
@@ -108,7 +118,7 @@ export function createDocuments(
     body.append("process_type", "custom");
     body.append("rule", JSON.stringify(rule));
   }
-  return post<DocumentBatchView>(`${datasetUrl(name)}/documents`, { body });
+  return upload<DocumentBatchView>(`${datasetUrl(name)}/documents`, body, init);
 }
 
 /** How each file of an upload batch is doing. */

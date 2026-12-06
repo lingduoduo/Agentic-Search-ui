@@ -8,6 +8,7 @@ import * as debug from "../debug";
 import * as tools from "../tools";
 import * as data from "../data";
 import { RequestError } from "../../utils/request";
+import { lastXhr, stubXhr } from "../../utils/__tests__/fakeXhr";
 
 const mockFetch = vi.fn();
 beforeEach(() => {
@@ -301,38 +302,39 @@ describe("domain service contracts", () => {
 });
 
 describe("document upload", () => {
-  it("posts the files as multipart form data", async () => {
-    mockFetch.mockResolvedValue(
-      new Response(JSON.stringify({ batch: "b1", files: [], done: false })),
-    );
+  beforeEach(stubXhr);
+
+  it("posts the files as multipart form data and reports progress", async () => {
     const a = new File(["one"], "a.txt", { type: "text/plain" });
     const b = new File(["{}"], "b.jsonl");
+    const onProgress = vi.fn();
 
-    await expect(data.createDocuments("kb", [a, b])).resolves.toMatchObject({ batch: "b1" });
+    const pending = data.createDocuments("kb", [a, b], undefined, { onProgress });
+    const xhr = lastXhr();
+    xhr.progress(1, 2);
+    xhr.respond(200, { batch: "b1", files: [], done: false });
 
-    const [url, init] = mockFetch.mock.calls[0];
-    expect(url).toBe("/api/datasets/kb/documents");
-    expect(init.method).toBe("POST");
-    expect(init.body).toBeInstanceOf(FormData);
-    expect((init.body as FormData).getAll("files")).toHaveLength(2);
-    // The browser sets the multipart boundary; a JSON Content-Type would break it.
-    expect(new Headers(init.headers).has("Content-Type")).toBe(false);
+    await expect(pending).resolves.toMatchObject({ batch: "b1" });
+    expect(xhr.method).toBe("POST");
+    expect(xhr.url).toBe("/api/datasets/kb/documents");
+    expect(xhr.body).toBeInstanceOf(FormData);
+    expect((xhr.body as FormData).getAll("files")).toHaveLength(2);
     // No rule: the backend processes the files automatically.
-    expect((init.body as FormData).has("process_type")).toBe(false);
+    expect((xhr.body as FormData).has("process_type")).toBe(false);
+    expect(onProgress).toHaveBeenCalledWith(0.5);
   });
 
   it("sends a custom rule as JSON beside the files", async () => {
-    mockFetch.mockResolvedValue(
-      new Response(JSON.stringify({ batch: "b1", files: [], done: false })),
-    );
     const rule = {
       pre_process_rule: [{ id: "remove_extra_space" as const, enabled: true }],
       segment: { separators: ["\n\n"], chunk_size: 200, chunk_overlap: 20 },
     };
 
-    await data.createDocuments("kb", [new File(["one"], "a.txt")], rule);
+    const pending = data.createDocuments("kb", [new File(["one"], "a.txt")], rule);
+    lastXhr().respond(200, { batch: "b1", files: [], done: false });
+    await pending;
 
-    const body = mockFetch.mock.calls[0][1].body as FormData;
+    const body = lastXhr().body as FormData;
     expect(body.get("process_type")).toBe("custom");
     expect(JSON.parse(body.get("rule") as string)).toEqual(rule);
   });

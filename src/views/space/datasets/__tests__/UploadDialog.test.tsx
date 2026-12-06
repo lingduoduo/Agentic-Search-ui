@@ -103,7 +103,12 @@ describe("UploadDialog", () => {
     await user.click(screen.getByRole("button", { name: "Upload" }));
 
     // The compact dialog always processes automatically: no rule.
-    expect(create).toHaveBeenCalledWith("kb", files, undefined);
+    expect(create).toHaveBeenCalledWith(
+      "kb",
+      files,
+      undefined,
+      expect.objectContaining({ onProgress: expect.any(Function) }),
+    );
     const progress = await screen.findByRole("list", { name: "Upload progress" });
     expect(await within(progress).findByText("Indexing · 1 / 3 passages")).toBeInTheDocument();
     expect(within(progress).getByText("2.0 KB")).toBeInTheDocument();
@@ -128,6 +133,17 @@ describe("UploadDialog", () => {
 
     await act(() => vi.advanceTimersByTimeAsync(BATCH_POLL_MS * 3));
     expect(status).toHaveBeenCalledTimes(2); // no polling once done
+  });
+
+  it("shows how much of the upload has been sent", async () => {
+    vi.spyOn(api, "createDocuments").mockImplementation((_name, _files, _rule, init) => {
+      init?.onProgress?.(0.42);
+      return new Promise(() => {});
+    });
+    render(<UploadDialog datasetName="kb" onClose={vi.fn()} onUploaded={vi.fn()} />);
+    await userEvent.upload(screen.getByLabelText("Files"), file("a.txt"));
+    await userEvent.click(screen.getByRole("button", { name: "Upload" }));
+    expect(await screen.findByRole("button", { name: "Uploading… 42%" })).toBeDisabled();
   });
 
   it("shows an upload error from the server", async () => {

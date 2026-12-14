@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { memo, useState } from "react";
 import type { CatalogServer, ToolDiscoverResult } from "../models";
 
 interface Props {
@@ -28,7 +28,7 @@ interface Props {
  * pre-grouped, no flags). One renderer keeps them from drifting apart the way
  * ToolPanel and debug/ToolsPanel did.
  */
-export function ToolCatalog({
+export const ToolCatalog = memo(function ToolCatalog({
   servers,
   registeredCount,
   discovery,
@@ -128,4 +128,4 @@ export function ToolCatalog({
       )}
     </section>
   );
-}
+});

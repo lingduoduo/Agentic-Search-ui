@@ -13,11 +13,9 @@ import { UploadDialog } from "./UploadDialog";
 import { Dialog } from "../Dialog";
 import { SearchTestPanel } from "../SearchTestPanel";
 import { confirmDeleteDocument } from "./deleteDocument";
+import { messageOf } from "../../../../utils/request";
 
 const SEARCH_RESETS = ["current_page"] as const;
-
-const messageOf = (cause: unknown, fallback: string) =>
-  cause instanceof Error ? cause.message : fallback;
 
 /** A dataset's documents, including search, paging and management. */
 export function ListView({

@@ -1,11 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { getDatasetQueries, hit } from "../../../services/api";
 import type { DatasetQueryView, HitResponse } from "../../../models";
+import { messageOf } from "../../../utils/request";
 
 const TOP_K_OPTIONS = [3, 5, 10, 20];
-
-const messageOf = (cause: unknown, fallback: string) =>
-  cause instanceof Error ? cause.message : fallback;
 
 /**
  * Search one dataset alone and see what it returns, with recent test queries

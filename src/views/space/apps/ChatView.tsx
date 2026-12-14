@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { sendChatMessage } from "../../../services/api";
 import type { ConversationTurn } from "../../../models";
 import { Transcript } from "../../../components/Transcript";
+import { messageOf } from "../../../utils/request";
 
 export function ChatView() {
   const [message, setMessage] = useState("");
@@ -64,7 +65,7 @@ export function ChatView() {
     } catch (err) {
       patchLastAssistant({ pending: false });
       if (err instanceof Error && err.message === "NO_LOCAL_MODEL") setNoModel(true);
-      else setError(err instanceof Error ? err.message : "Chat failed");
+      else setError(messageOf(err, "Chat failed"));
     } finally {
       setBusy(false);
     }

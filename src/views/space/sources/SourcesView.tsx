@@ -11,6 +11,7 @@ import {
 } from "../../../config/sourceCategories";
 import { routePath } from "../../../config/routes";
 import { useFocusTrap } from "../../../hooks/useFocusTrap";
+import { messageOf } from "../../../utils/request";
 
 // "web" and "auto" are search modes, not categories, so the catalog leaves them out.
 const isCategory = (option: SearchDomainOption) => option.name !== "web" && option.name !== "auto";
@@ -44,7 +45,7 @@ export function SourcesView() {
       })
       .catch((cause: unknown) => {
         if (controller.signal.aborted) return;
-        setError(cause instanceof Error ? cause.message : "Unable to load search sources.");
+        setError(messageOf(cause, "Unable to load search sources."));
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false);

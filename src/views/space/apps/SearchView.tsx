@@ -7,6 +7,7 @@ import { useSearchParams } from "react-router";
 import { runAgent } from "../../../services/api";
 import type { SourceDocumentView, AutoDomains } from "../../../models";
 import { SourceGrid } from "../../../components/SourceGrid";
+import { messageOf } from "../../../utils/request";
 
 export function SearchView() {
   const [docs, setDocs] = useState<SourceDocumentView[]>([]);
@@ -35,7 +36,7 @@ export function SearchView() {
       setDocs(r.documents);
       setAutoDomains(r.auto_domains ?? null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Search failed");
+      setError(messageOf(err, "Search failed"));
     } finally {
       setBusy(false);
     }

@@ -11,6 +11,7 @@ import {
 import type { OpenAPIOperation, Paginator, ToolProviderView, ToolView } from "../../../models";
 import { useFocusTrap } from "../../../hooks/useFocusTrap";
 import { ToolInvokeModal } from "../../../components/ToolInvokeModal";
+import { messageOf } from "../../../utils/request";
 
 export const PAGE_SIZE = 20;
 const SEARCH_DELAY_MS = 300;
@@ -93,7 +94,7 @@ export function ToolsView() {
       })
       .catch((cause: unknown) => {
         if (controller.signal.aborted) return;
-        setError(cause instanceof Error ? cause.message : "Unable to load tools.");
+        setError(messageOf(cause, "Unable to load tools."));
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false);
@@ -357,9 +358,6 @@ function ProviderDrawer({
 
 type HeaderRow = { key: string; value: string };
 
-const errorText = (cause: unknown, fallback: string) =>
-  cause instanceof Error ? cause.message : fallback;
-
 /** Create an OpenAPI provider, or edit (and delete) an existing one. */
 function ToolDialog({
   mode,
@@ -400,7 +398,7 @@ function ToolDialog({
     } catch (cause) {
       if (run !== validation.current) return;
       setOperations([]);
-      setSchemaError(errorText(cause, "The schema is not valid."));
+      setSchemaError(messageOf(cause, "The schema is not valid."));
     }
   }, []);
 
@@ -416,7 +414,7 @@ function ToolDialog({
         void validateSchema(detail.openapi_json);
       })
       .catch((cause: unknown) => {
-        if (!controller.signal.aborted) setError(errorText(cause, "Unable to load this tool."));
+        if (!controller.signal.aborted) setError(messageOf(cause, "Unable to load this tool."));
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoadingDetail(false);
@@ -451,7 +449,7 @@ function ToolDialog({
       }
       onSaved();
     } catch (cause) {
-      setError(errorText(cause, "Saving failed."));
+      setError(messageOf(cause, "Saving failed."));
     } finally {
       setSaving(false);
     }
@@ -469,7 +467,7 @@ function ToolDialog({
       await deleteOpenAPIProvider(editing);
       onSaved();
     } catch (cause) {
-      setError(errorText(cause, "Delete failed."));
+      setError(messageOf(cause, "Delete failed."));
     }
   }
 

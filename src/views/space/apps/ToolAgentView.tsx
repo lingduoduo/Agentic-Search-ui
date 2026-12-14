@@ -22,6 +22,7 @@ import { ToolApprovalCard } from "../../../components/ToolApprovalCard";
 import { ToolCatalog } from "../../../components/ToolCatalog";
 import { ToolEscalationCard } from "../../../components/ToolEscalationCard";
 import { Transcript } from "../../../components/Transcript";
+import { messageOf } from "../../../utils/request";
 
 export function ToolAgentView() {
   const { query, setQuery, commitKeyword } = useKeywordSearch();
@@ -145,7 +146,7 @@ export function ToolAgentView() {
       setPendingApprovals([]);
       setPendingEscalations([]);
       if (err instanceof Error && err.message === "NO_LOCAL_MODEL") setNoModel(true);
-      else setError(err instanceof Error ? err.message : "Tool agent failed");
+      else setError(messageOf(err, "Tool agent failed"));
     } finally {
       setBusy(false);
     }

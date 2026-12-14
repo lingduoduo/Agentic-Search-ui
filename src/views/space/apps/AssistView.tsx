@@ -35,6 +35,7 @@ import type {
   ToolCallTraceView,
   ToolEscalationView,
 } from "../../../models";
+import { messageOf } from "../../../utils/request";
 
 const DEFAULT_SEARCH_URL = "http://localhost:8001/retrieve";
 
@@ -219,7 +220,7 @@ export function AssistView() {
         setPendingApprovals([]);
         setPendingEscalations([]);
         if (caught instanceof DOMException && caught.name === "AbortError") return;
-        setError(caught instanceof Error ? caught.message : "Search failed");
+        setError(messageOf(caught, "Search failed"));
         setAnswer("");
         setCitations([]);
         setDocuments([]);

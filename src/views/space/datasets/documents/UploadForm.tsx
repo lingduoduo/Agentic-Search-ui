@@ -9,6 +9,7 @@ import {
   checkProcessing,
   toRule,
 } from "./ProcessingSettings";
+import { messageOf } from "../../../../utils/request";
 
 // Mirrors the backend's limits, so a bad pick is caught before uploading.
 const EXTENSIONS = [".jsonl", ".txt", ".md"];
@@ -36,9 +37,6 @@ function duration(file: UploadFileView): string {
   const ms = Date.parse(file.completed_at) - Date.parse(file.processing_started_at);
   return Number.isFinite(ms) ? `took ${(Math.max(ms, 0) / 1000).toFixed(1)} s` : "";
 }
-
-const messageOf = (cause: unknown, fallback: string) =>
-  cause instanceof Error ? cause.message : fallback;
 
 /** What is wrong with a selection, or "" when it can be uploaded. */
 export function checkFiles(files: File[]): string {

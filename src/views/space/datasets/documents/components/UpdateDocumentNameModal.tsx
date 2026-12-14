@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { getDocument, updateDocument } from "../../../../../services/api";
 import { Dialog } from "../../Dialog";
+import { messageOf } from "../../../../../utils/request";
 
 export function UpdateDocumentNameModal({
   datasetName,
@@ -29,7 +30,7 @@ export function UpdateDocumentNameModal({
       })
       .catch((cause: unknown) => {
         if (!controller.signal.aborted) {
-          setError(cause instanceof Error ? cause.message : "Unable to load the document.");
+          setError(messageOf(cause, "Unable to load the document."));
         }
       });
     return () => controller.abort();
@@ -52,7 +53,7 @@ export function UpdateDocumentNameModal({
     try {
       await updateDocument(datasetName, documentId, { title: trimmed });
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Unable to rename the document.");
+      setError(messageOf(cause, "Unable to rename the document."));
       setSaving(false);
       return;
     }

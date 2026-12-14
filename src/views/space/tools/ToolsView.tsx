@@ -11,6 +11,7 @@ import {
 import type { OpenAPIOperation, Paginator, ToolProviderView, ToolView } from "../../../models";
 import { useFocusTrap } from "../../../hooks/useFocusTrap";
 import { ToolInvokeModal } from "../../../components/ToolInvokeModal";
+import { Dialog } from "../datasets/Dialog";
 import { messageOf } from "../../../utils/request";
 
 export const PAGE_SIZE = 20;
@@ -369,8 +370,6 @@ function ToolDialog({
   onSaved: () => void;
 }) {
   const editing = mode.kind === "edit" ? mode.providerId : null;
-  const titleId = useId();
-  const panel = useRef<HTMLDivElement>(null);
   const [name, setName] = useState("");
   const [schema, setSchema] = useState("");
   const [headers, setHeaders] = useState<HeaderRow[]>([]);
@@ -381,7 +380,6 @@ function ToolDialog({
   const [error, setError] = useState("");
   // Only the latest validation may update the table; an older answer is dropped.
   const validation = useRef(0);
-  useFocusTrap(panel, onClose);
 
   const validateSchema = useCallback(async (text: string) => {
     const run = ++validation.current;
@@ -473,150 +471,135 @@ function ToolDialog({
 
   const title = editing === null ? "Create tool" : "Edit tool";
   return (
-    <div className="tool-modal-overlay" onClick={onClose}>
-      <div
-        ref={panel}
-        className="tool-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        onClick={(event) => event.stopPropagation()}
-      >
-        <div className="tool-modal-header">
-          <h3 id={titleId}>{title}</h3>
-          <button type="button" className="btn-ghost btn-sm" aria-label="Close" onClick={onClose}>
-            ✕
-          </button>
-        </div>
-        {loadingDetail ? (
-          <p role="status">Loading…</p>
-        ) : (
-          <form onSubmit={handleSubmit}>
-            <div className="tool-field">
-              <label htmlFor="tool-dialog-name">Tool name</label>
-              <input
-                id="tool-dialog-name"
-                type="text"
-                maxLength={60}
-                autoFocus
-                placeholder="A name that makes its purpose clear"
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-              />
-            </div>
-            <div className="tool-field">
-              <label htmlFor="tool-dialog-schema">OpenAPI schema</label>
-              <textarea
-                id="tool-dialog-schema"
-                rows={6}
-                spellCheck={false}
-                placeholder={'{"openapi":"3.0.0","info":{"title":"..."},"paths":{...}}'}
-                value={schema}
-                onChange={(event) => setSchema(event.target.value)}
-                onBlur={() => void validateSchema(schema)}
-              />
-              {schemaError && <p className="form-error">{schemaError}</p>}
-            </div>
+    <Dialog title={title} onClose={onClose}>
+      {loadingDetail ? (
+        <p role="status">Loading…</p>
+      ) : (
+        <form onSubmit={handleSubmit}>
+          <div className="tool-field">
+            <label htmlFor="tool-dialog-name">Tool name</label>
+            <input
+              id="tool-dialog-name"
+              type="text"
+              maxLength={60}
+              autoFocus
+              placeholder="A name that makes its purpose clear"
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+            />
+          </div>
+          <div className="tool-field">
+            <label htmlFor="tool-dialog-schema">OpenAPI schema</label>
+            <textarea
+              id="tool-dialog-schema"
+              rows={6}
+              spellCheck={false}
+              placeholder={'{"openapi":"3.0.0","info":{"title":"..."},"paths":{...}}'}
+              value={schema}
+              onChange={(event) => setSchema(event.target.value)}
+              onBlur={() => void validateSchema(schema)}
+            />
+            {schemaError && <p className="form-error">{schemaError}</p>}
+          </div>
 
-            <div className="tool-field">
-              <span className="tool-field-label">Available tools</span>
-              <table className="tool-table" aria-label="Available tools">
-                <thead>
-                  <tr>
-                    <th>Name</th>
-                    <th>Description</th>
-                    <th>Method</th>
-                    <th>Path</th>
+          <div className="tool-field">
+            <span className="tool-field-label">Available tools</span>
+            <table className="tool-table" aria-label="Available tools">
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Description</th>
+                  <th>Method</th>
+                  <th>Path</th>
+                </tr>
+              </thead>
+              <tbody>
+                {operations.map((op) => (
+                  <tr key={op.name} className="tool-row">
+                    <td>{op.name}</td>
+                    <td>{op.description}</td>
+                    <td>{op.method}</td>
+                    <td>{op.path}</td>
                   </tr>
-                </thead>
-                <tbody>
-                  {operations.map((op) => (
-                    <tr key={op.name} className="tool-row">
-                      <td>{op.name}</td>
-                      <td>{op.description}</td>
-                      <td>{op.method}</td>
-                      <td>{op.path}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                ))}
+              </tbody>
+            </table>
+          </div>
 
-            <div className="tool-field">
-              <span className="tool-field-label">Headers</span>
-              <table className="tool-table" aria-label="Headers">
-                <thead>
-                  <tr>
-                    <th>Key</th>
-                    <th>Value</th>
-                    <th />
+          <div className="tool-field">
+            <span className="tool-field-label">Headers</span>
+            <table className="tool-table" aria-label="Headers">
+              <thead>
+                <tr>
+                  <th>Key</th>
+                  <th>Value</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {headers.map((header, index) => (
+                  <tr key={index} className="tool-row">
+                    <td>
+                      <input
+                        type="text"
+                        aria-label={`Header ${index + 1} key`}
+                        placeholder="Authorization"
+                        value={header.key}
+                        onChange={(event) => setHeader(index, { key: event.target.value })}
+                      />
+                    </td>
+                    <td>
+                      <input
+                        type="text"
+                        aria-label={`Header ${index + 1} value`}
+                        placeholder="Bearer sk-…"
+                        value={header.value}
+                        onChange={(event) => setHeader(index, { value: event.target.value })}
+                      />
+                    </td>
+                    <td>
+                      <button
+                        type="button"
+                        className="btn-ghost btn-sm"
+                        aria-label={`Remove header ${index + 1}`}
+                        onClick={() => setHeaders((rows) => rows.filter((_, i) => i !== index))}
+                      >
+                        ✕
+                      </button>
+                    </td>
                   </tr>
-                </thead>
-                <tbody>
-                  {headers.map((header, index) => (
-                    <tr key={index} className="tool-row">
-                      <td>
-                        <input
-                          type="text"
-                          aria-label={`Header ${index + 1} key`}
-                          placeholder="Authorization"
-                          value={header.key}
-                          onChange={(event) => setHeader(index, { key: event.target.value })}
-                        />
-                      </td>
-                      <td>
-                        <input
-                          type="text"
-                          aria-label={`Header ${index + 1} value`}
-                          placeholder="Bearer sk-…"
-                          value={header.value}
-                          onChange={(event) => setHeader(index, { value: event.target.value })}
-                        />
-                      </td>
-                      <td>
-                        <button
-                          type="button"
-                          className="btn-ghost btn-sm"
-                          aria-label={`Remove header ${index + 1}`}
-                          onClick={() => setHeaders((rows) => rows.filter((_, i) => i !== index))}
-                        >
-                          ✕
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+                ))}
+              </tbody>
+            </table>
+            <button
+              type="button"
+              className="btn-ghost btn-sm"
+              onClick={() => setHeaders((rows) => [...rows, { key: "", value: "" }])}
+            >
+              + Add header
+            </button>
+          </div>
+
+          {error && <p className="form-error">{error}</p>}
+          <div className="form-actions">
+            <button type="submit" className="btn-primary" disabled={saving}>
+              {saving ? "Saving…" : "Save"}
+            </button>
+            <button type="button" className="btn-ghost" onClick={onClose}>
+              Cancel
+            </button>
+            {editing !== null && (
               <button
                 type="button"
-                className="btn-ghost btn-sm"
-                onClick={() => setHeaders((rows) => [...rows, { key: "", value: "" }])}
+                className="btn-ghost btn-danger tools-catalog__delete"
+                onClick={() => void handleDelete()}
               >
-                + Add header
+                Delete
               </button>
-            </div>
-
-            {error && <p className="form-error">{error}</p>}
-            <div className="form-actions">
-              <button type="submit" className="btn-primary" disabled={saving}>
-                {saving ? "Saving…" : "Save"}
-              </button>
-              <button type="button" className="btn-ghost" onClick={onClose}>
-                Cancel
-              </button>
-              {editing !== null && (
-                <button
-                  type="button"
-                  className="btn-ghost btn-danger tools-catalog__delete"
-                  onClick={() => void handleDelete()}
-                >
-                  Delete
-                </button>
-              )}
-            </div>
-          </form>
-        )}
-      </div>
-    </div>
+            )}
+          </div>
+        </form>
+      )}
+    </Dialog>
   );
 }

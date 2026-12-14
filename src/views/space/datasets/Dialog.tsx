@@ -2,7 +2,7 @@ import { useId, useRef } from "react";
 import type { ReactNode } from "react";
 import { useFocusTrap } from "../../../hooks/useFocusTrap";
 
-/** Shared accessible shell for dataset and document dialogs. */
+/** Shared accessible shell for the dataset, document and tool dialogs. */
 export function Dialog({
   title,
   onClose,

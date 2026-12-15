@@ -346,3 +346,8 @@ export function errorStatus(err: unknown): number | undefined {
     ? (err as { status?: number }).status
     : undefined;
 }
+
+/** A caught error's message, or `fallback` when it is not an Error. */
+export function messageOf(cause: unknown, fallback: string): string {
+  return cause instanceof Error ? cause.message : fallback;
+}

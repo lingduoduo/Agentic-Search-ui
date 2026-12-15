@@ -1,19 +1,14 @@
-import { useEffect, useState } from "react";
+import { useTimedDecision } from "../hooks/useTimedDecision";
 import type { ToolApprovalView } from "../models";
 
 type Decision = "approve" | "deny";
-type DecisionState = "idle" | "submitting" | "decided" | "error";
 
 interface ToolApprovalCardProps {
   approval: ToolApprovalView;
   onDecision: (decision: Decision) => Promise<unknown> | unknown;
 }
 
-function secondsUntil(expiresAt: string): number {
-  return Math.max(0, Math.ceil((new Date(expiresAt).getTime() - Date.now()) / 1_000));
-}
-
-function argumentText(value: unknown): string {
+export function argumentText(value: unknown): string {
   if (typeof value === "string") return value;
   if (value === null) return "null";
   if (typeof value === "object") {
@@ -27,31 +22,10 @@ function argumentText(value: unknown): string {
 }
 
 export function ToolApprovalCard({ approval, onDecision }: ToolApprovalCardProps) {
-  const [state, setState] = useState<DecisionState>("idle");
-  const [error, setError] = useState("");
-  const [secondsRemaining, setSecondsRemaining] = useState(() => secondsUntil(approval.expires_at));
-
-  useEffect(() => {
-    const updateCountdown = () => setSecondsRemaining(secondsUntil(approval.expires_at));
-    updateCountdown();
-    const timer = window.setInterval(updateCountdown, 1_000);
-    return () => window.clearInterval(timer);
-  }, [approval.expires_at]);
-
-  const decide = async (decision: Decision) => {
-    if (state === "submitting" || state === "decided") return;
-    setState("submitting");
-    setError("");
-    try {
-      await onDecision(decision);
-      setState("decided");
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Unable to submit decision");
-      setState("error");
-    }
-  };
-
-  const locked = state === "submitting" || state === "decided";
+  const { state, error, secondsRemaining, locked, decide } = useTimedDecision<Decision>(
+    approval.expires_at,
+    onDecision,
+  );
 
   return (
     <section

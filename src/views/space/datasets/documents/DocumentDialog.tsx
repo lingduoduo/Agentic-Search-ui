@@ -4,9 +4,7 @@ import { getDocument, updateDocument } from "../../../../services/api";
 import type { DatasetDocumentView } from "../../../../models";
 import { Dialog } from "../Dialog";
 import { confirmDeleteDocument } from "./deleteDocument";
-
-const messageOf = (cause: unknown, fallback: string) =>
-  cause instanceof Error ? cause.message : fallback;
+import { messageOf } from "../../../../utils/request";
 
 /** One document of a managed dataset: its full text, rename, enable and delete. */
 export function DocumentDialog({

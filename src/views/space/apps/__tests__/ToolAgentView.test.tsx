@@ -396,3 +396,27 @@ describe("ToolAgentView degraded notice", () => {
     expect(screen.queryByRole("status")).toBeNull();
   });
 });
+
+describe("ToolAgentView stream lifecycle", () => {
+  it("aborts the running stream when it unmounts", async () => {
+    let signal: AbortSignal | undefined;
+    vi.spyOn(api, "sendToolMessage").mockImplementation(((
+      _body: unknown,
+      init?: { signal?: AbortSignal },
+    ) => {
+      signal = init?.signal;
+      // A stream that never ends, as one still running would.
+      return { [Symbol.asyncIterator]: () => ({ next: () => new Promise(() => {}) }) };
+    }) as never);
+
+    const { unmount } = render(<ToolAgentView />, { wrapper: MemoryRouter });
+    fireEvent.change(screen.getByLabelText("Tool agent message"), {
+      target: { value: "hi" },
+    });
+    fireEvent.click(screen.getByText("Send"));
+    await waitFor(() => expect(api.sendToolMessage).toHaveBeenCalled());
+
+    unmount();
+    expect(signal?.aborted).toBe(true);
+  });
+});

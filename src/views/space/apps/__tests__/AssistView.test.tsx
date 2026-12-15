@@ -55,6 +55,46 @@ describe("AssistView claim streaming", () => {
   });
 });
 
+describe("AssistView session lifecycle", () => {
+  it("clears the streamed answer when a new session starts", async () => {
+    vi.spyOn(api, "createSession").mockResolvedValue({ id: "s1", messages: [] } as never);
+    async function* fake() {
+      yield { type: "claim", text: "Old streamed answer." } as const;
+      yield { type: "done", session_id: "s1", citations: [], documents: [] } as const;
+    }
+    vi.spyOn(api, "streamAgent").mockImplementation(fake as never);
+
+    render(<AssistView />, { wrapper: MemoryRouter });
+    fireEvent.change(screen.getByLabelText("Question"), { target: { value: "q" } });
+    fireEvent.click(screen.getByText("Search"));
+    await screen.findAllByText("Old streamed answer.");
+
+    fireEvent.click(screen.getByText("New"));
+    await waitFor(() => expect(screen.queryByText("Old streamed answer.")).not.toBeInTheDocument());
+  });
+
+  it("aborts the running stream when it unmounts", async () => {
+    vi.spyOn(api, "createSession").mockResolvedValue({ id: "s1", messages: [] } as never);
+    let signal: AbortSignal | undefined;
+    vi.spyOn(api, "streamAgent").mockImplementation(((
+      _req: unknown,
+      options: { signal: AbortSignal },
+    ) => {
+      signal = options.signal;
+      // A stream that never ends, as one still running would.
+      return { [Symbol.asyncIterator]: () => ({ next: () => new Promise(() => {}) }) };
+    }) as never);
+
+    const { unmount } = render(<AssistView />, { wrapper: MemoryRouter });
+    fireEvent.change(screen.getByLabelText("Question"), { target: { value: "q" } });
+    fireEvent.click(screen.getByText("Search"));
+    await waitFor(() => expect(signal).toBeDefined());
+
+    unmount();
+    expect(signal!.aborted).toBe(true);
+  });
+});
+
 describe("AssistView search-source taxonomy", () => {
   it("keeps web available when discovery fails", async () => {
     vi.spyOn(api, "fetchSearchDomains").mockRejectedValue(new Error("unavailable"));

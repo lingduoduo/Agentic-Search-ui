@@ -6,9 +6,7 @@ import { importDataset } from "../../../services/api";
 import { DatasetSummary } from "./DatasetSummary";
 import { DatasetDialog } from "./DatasetDialog";
 import { ListView as DocumentListView } from "./documents/ListView";
-
-const messageOf = (cause: unknown, fallback: string) =>
-  cause instanceof Error ? cause.message : fallback;
+import { messageOf } from "../../../utils/request";
 
 /** Older detail bookmarks keep the complete URL and catalog return state. */
 export function LegacyDatasetRedirect() {

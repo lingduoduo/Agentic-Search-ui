@@ -6,14 +6,14 @@ import { ListView } from "../ListView";
 
 describe("parseArtworkName", () => {
   it("splits title and artist on the first hyphen", () => {
-    expect(parseArtworkName("../assets/images/Primavera-Sandro Botticelli.png")).toEqual({
+    expect(parseArtworkName("../assets/images/Primavera-Sandro Botticelli.webp")).toEqual({
       title: "Primavera",
       artist: "Sandro Botticelli",
     });
   });
 
   it("keeps hyphens inside the artist name", () => {
-    expect(parseArtworkName("The Swing-Jean-Honoré Fragonard.png")).toEqual({
+    expect(parseArtworkName("The Swing-Jean-Honoré Fragonard.webp")).toEqual({
       title: "The Swing",
       artist: "Jean-Honoré Fragonard",
     });

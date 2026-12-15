@@ -1,6 +1,6 @@
 import { useSearchDomains } from "../../../hooks/useSearchDomains";
 import { useKeywordSearch } from "../../../hooks/useKeywordSearch";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { Gauge, MessageSquarePlus, Search } from "lucide-react";
 import {
@@ -35,9 +35,9 @@ import type {
   ToolCallTraceView,
   ToolEscalationView,
 } from "../../../models";
+import { messageOf } from "../../../utils/request";
 
 const DEFAULT_SEARCH_URL = "http://localhost:8001/retrieve";
-const DEFAULT_BROWSER_SEARCH_URL = "http://localhost:8001/retrieve";
 
 function upsertTrace(
   events: ControlFlowEventView[],
@@ -88,6 +88,8 @@ export function AssistView() {
   // Dev-only observability console; gated at build time, never on in prod.
   const debugPanels = import.meta.env.VITE_DEBUG_PANELS === "1";
   const requestRef = useRef<AbortController | null>(null);
+  // Leaving the page stops the stream, and with it the backend's agent run.
+  useEffect(() => () => requestRef.current?.abort(), []);
 
   const status = useMemo(() => {
     if (isLoading) return "Searching";
@@ -218,7 +220,7 @@ export function AssistView() {
         setPendingApprovals([]);
         setPendingEscalations([]);
         if (caught instanceof DOMException && caught.name === "AbortError") return;
-        setError(caught instanceof Error ? caught.message : "Search failed");
+        setError(messageOf(caught, "Search failed"));
         setAnswer("");
         setCitations([]);
         setDocuments([]);
@@ -259,6 +261,9 @@ export function AssistView() {
     const session = await createSession({ title: "Search session" });
     setSessionId(session.id);
     setAnswer("");
+    setStreamingAnswer("");
+    setProgressSteps([]);
+    setCompletedSteps([]);
     setCitations([]);
     setDocuments([]);
     setToolCalls([]);
@@ -282,19 +287,6 @@ export function AssistView() {
 
   const handleTopKChange = useCallback((value: number) => {
     setTopK(Math.min(20, Math.max(1, value || 1)));
-  }, []);
-
-  const handleSourceProviderChange = useCallback((value: SearchSourceProvider) => {
-    setSourceProvider(value);
-    setSearchUrl((current) => {
-      if (value === "browser" && current === DEFAULT_SEARCH_URL) {
-        return DEFAULT_BROWSER_SEARCH_URL;
-      }
-      if ((value === "retrieval" || value === "all") && current === DEFAULT_BROWSER_SEARCH_URL) {
-        return DEFAULT_SEARCH_URL;
-      }
-      return current;
-    });
   }, []);
 
   return (
@@ -342,7 +334,7 @@ export function AssistView() {
         onQueryChange={setQuery}
         onSearchUrlChange={setSearchUrl}
         onTopKChange={handleTopKChange}
-        onSourceProviderChange={handleSourceProviderChange}
+        onSourceProviderChange={setSourceProvider}
         domains={domains}
         domainOptions={domainOptions}
         onDomainsChange={setDomains}

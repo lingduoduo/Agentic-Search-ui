@@ -131,3 +131,27 @@ describe("ChatView", () => {
     expect(screen.getByText("degraded one").closest(".turn")).toContainElement(notices[0]);
   });
 });
+
+describe("ChatView stream lifecycle", () => {
+  it("aborts the running stream when it unmounts", async () => {
+    let signal: AbortSignal | undefined;
+    vi.spyOn(api, "sendChatMessage").mockImplementation(((
+      _body: unknown,
+      init?: { signal?: AbortSignal },
+    ) => {
+      signal = init?.signal;
+      // A stream that never ends, as one still running would.
+      return { [Symbol.asyncIterator]: () => ({ next: () => new Promise(() => {}) }) };
+    }) as never);
+
+    const { unmount } = render(<ChatView />);
+    fireEvent.change(screen.getByLabelText("Chat message"), {
+      target: { value: "hi" },
+    });
+    fireEvent.click(screen.getByText("Send"));
+    await waitFor(() => expect(api.sendChatMessage).toHaveBeenCalled());
+
+    unmount();
+    expect(signal?.aborted).toBe(true);
+  });
+});

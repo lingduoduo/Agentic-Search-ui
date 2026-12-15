@@ -1,59 +1,19 @@
-import { useEffect, useState } from "react";
+import { argumentText } from "./ToolApprovalCard";
+import { useTimedDecision } from "../hooks/useTimedDecision";
 import type { ToolEscalationView } from "../models";
 
 type Decision = "retry" | "skip" | "cancel";
-type DecisionState = "idle" | "submitting" | "decided" | "error";
 
 interface ToolEscalationCardProps {
   escalation: ToolEscalationView;
   onDecision: (decision: Decision) => Promise<unknown> | unknown;
 }
 
-function secondsUntil(expiresAt: string): number {
-  return Math.max(0, Math.ceil((new Date(expiresAt).getTime() - Date.now()) / 1_000));
-}
-
-function argumentText(value: unknown): string {
-  if (typeof value === "string") return value;
-  if (value === null) return "null";
-  if (typeof value === "object") {
-    try {
-      return JSON.stringify(value) ?? String(value);
-    } catch {
-      return String(value);
-    }
-  }
-  return String(value);
-}
-
 export function ToolEscalationCard({ escalation, onDecision }: ToolEscalationCardProps) {
-  const [state, setState] = useState<DecisionState>("idle");
-  const [error, setError] = useState("");
-  const [secondsRemaining, setSecondsRemaining] = useState(() =>
-    secondsUntil(escalation.expires_at),
+  const { state, error, secondsRemaining, locked, decide } = useTimedDecision<Decision>(
+    escalation.expires_at,
+    onDecision,
   );
-
-  useEffect(() => {
-    const updateCountdown = () => setSecondsRemaining(secondsUntil(escalation.expires_at));
-    updateCountdown();
-    const timer = window.setInterval(updateCountdown, 1_000);
-    return () => window.clearInterval(timer);
-  }, [escalation.expires_at]);
-
-  const decide = async (decision: Decision) => {
-    if (state === "submitting" || state === "decided") return;
-    setState("submitting");
-    setError("");
-    try {
-      await onDecision(decision);
-      setState("decided");
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Unable to submit decision");
-      setState("error");
-    }
-  };
-
-  const locked = state === "submitting" || state === "decided";
 
   return (
     <section className="tool-approval-card" aria-label={`Tool failure: ${escalation.tool_name}`}>

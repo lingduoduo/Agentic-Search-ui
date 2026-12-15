@@ -3,14 +3,12 @@ import type { FormEvent } from "react";
 import { createDataset, deleteDataset, updateDataset } from "../../../services/api";
 import type { DatasetView } from "../../../models";
 import { Dialog } from "./Dialog";
+import { messageOf } from "../../../utils/request";
 
 export type DatasetDialogMode = { kind: "create" } | { kind: "edit"; dataset: DatasetView };
 
 // Mirrors the backend's rule: the name is the corpus key and a file name.
 const NAME_PATTERN = /^[a-z0-9][a-z0-9_-]{0,63}$/;
-
-const messageOf = (cause: unknown, fallback: string) =>
-  cause instanceof Error ? cause.message : fallback;
 
 /** Create a dataset, or edit one (its name is fixed) and delete it. */
 export function DatasetDialog({

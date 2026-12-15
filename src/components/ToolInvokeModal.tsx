@@ -3,6 +3,7 @@ import { invokeTool } from "../services/api";
 import type { ToolInvokeResponse, ToolView } from "../models";
 import { buildArguments, initialValues, toolFormFromSchema, validate } from "../utils/toolSchema";
 import type { ToolField } from "../utils/toolSchema";
+import { messageOf } from "../utils/request";
 
 interface InvokeModalProps {
   tool: ToolView;
@@ -181,7 +182,7 @@ export function ToolInvokeModal({ tool, onClose }: InvokeModalProps) {
       setResult({
         response: "",
         raw: null,
-        errors: [err instanceof Error ? err.message : "Invocation failed."],
+        errors: [messageOf(err, "Invocation failed.")],
       });
     } finally {
       setRunning(false);

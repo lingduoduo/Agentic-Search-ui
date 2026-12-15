@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import { useKeywordSearch } from "../../../hooks/useKeywordSearch";
 import {
@@ -22,6 +22,7 @@ import { ToolApprovalCard } from "../../../components/ToolApprovalCard";
 import { ToolCatalog } from "../../../components/ToolCatalog";
 import { ToolEscalationCard } from "../../../components/ToolEscalationCard";
 import { Transcript } from "../../../components/Transcript";
+import { messageOf } from "../../../utils/request";
 
 export function ToolAgentView() {
   const { query, setQuery, commitKeyword } = useKeywordSearch();
@@ -66,6 +67,23 @@ export function ToolAgentView() {
     };
   }, []);
 
+  const lifetime = useRef<AbortController | null>(null);
+  useEffect(() => {
+    // Aborted on unmount, so leaving the page stops the agent's run.
+    const controller = new AbortController();
+    lifetime.current = controller;
+    return () => controller.abort();
+  }, []);
+  // Stable across keystrokes, so the memoized catalog skips re-rendering.
+  const searchBinding = useMemo(
+    () => ({ query, onQueryChange: setQuery, onSubmit: commitKeyword }),
+    [query, setQuery, commitKeyword],
+  );
+  const handleDiscover = useCallback(
+    (q: string) => discoverAdminTools(q).then(setDiscovery, () => setDiscovery(null)),
+    [],
+  );
+
   function patchLastAssistant(fn: (t: ConversationTurn) => ConversationTurn) {
     setTurns((prev) => {
       const next = [...prev];
@@ -94,7 +112,10 @@ export function ToolAgentView() {
       { role: "assistant", content: "", toolCalls: [], progress: [], pending: true },
     ]);
     try {
-      for await (const e of sendToolMessage({ message: text, session_id: sessionId })) {
+      for await (const e of sendToolMessage(
+        { message: text, session_id: sessionId },
+        { signal: lifetime.current?.signal },
+      )) {
         if (e.type === "progress")
           patchLastAssistant((t) => ({ ...t, progress: [...(t.progress ?? []), e.text] }));
         else if (e.type === "tool_call")
@@ -125,7 +146,7 @@ export function ToolAgentView() {
       setPendingApprovals([]);
       setPendingEscalations([]);
       if (err instanceof Error && err.message === "NO_LOCAL_MODEL") setNoModel(true);
-      else setError(err instanceof Error ? err.message : "Tool agent failed");
+      else setError(messageOf(err, "Tool agent failed"));
     } finally {
       setBusy(false);
     }
@@ -193,8 +214,8 @@ export function ToolAgentView() {
         servers={servers}
         registeredCount={registeredCount}
         discovery={discovery}
-        searchBinding={{ query, onQueryChange: setQuery, onSubmit: commitKeyword }}
-        onDiscover={(q) => discoverAdminTools(q).then(setDiscovery, () => setDiscovery(null))}
+        searchBinding={searchBinding}
+        onDiscover={handleDiscover}
         note={catalogNote}
       />
     </section>

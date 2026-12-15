@@ -15,6 +15,7 @@ import { store } from "../../store";
 import { isLogin } from "../../utils/auth";
 import type { Account } from "../../store/account";
 import type { AdminSurfaceSummary, BreakdownAnalytics, Permission } from "../../models";
+import { messageOf } from "../../utils/request";
 
 export const ADMIN_PERMISSION: Permission = "full_admin_panel_access";
 
@@ -134,7 +135,7 @@ export async function loginAction({ request }: ActionFunctionArgs) {
     await store.dispatch(loadAccount());
   } catch (err) {
     store.dispatch(accountCleared());
-    return { error: err instanceof Error ? err.message : "Unable to sign in. Please try again." };
+    return { error: messageOf(err, "Unable to sign in. Please try again.") };
   }
   return redirect(safeRedirectPath(new URL(request.url).searchParams.get("redirect")));
 }
@@ -143,7 +144,7 @@ export async function logoutAction() {
   try {
     await logout();
   } catch (err) {
-    return { error: err instanceof Error ? err.message : "Unable to sign out." };
+    return { error: messageOf(err, "Unable to sign out.") };
   }
   store.dispatch(accountCleared());
   return redirect(LOGIN_PATH);

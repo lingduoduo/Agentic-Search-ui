@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { sendChatMessage } from "../../../services/api";
 import type { ConversationTurn } from "../../../models";
 import { Transcript } from "../../../components/Transcript";
+import { messageOf } from "../../../utils/request";
 
 export function ChatView() {
   const [message, setMessage] = useState("");
@@ -10,6 +11,13 @@ export function ChatView() {
   const [noModel, setNoModel] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Aborted on unmount, so leaving the page stops the model's generation.
+  const lifetime = useRef<AbortController | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    lifetime.current = controller;
+    return () => controller.abort();
+  }, []);
 
   function patchLastAssistant(patch: Partial<ConversationTurn>) {
     setTurns((prev) => {
@@ -37,7 +45,10 @@ export function ChatView() {
     ]);
     try {
       let streamed = "";
-      for await (const e of sendChatMessage({ message: text, session_id: sessionId })) {
+      for await (const e of sendChatMessage(
+        { message: text, session_id: sessionId },
+        { signal: lifetime.current?.signal },
+      )) {
         if (e.type === "token") {
           streamed += e.text;
           patchLastAssistant({ content: streamed });
@@ -54,7 +65,7 @@ export function ChatView() {
     } catch (err) {
       patchLastAssistant({ pending: false });
       if (err instanceof Error && err.message === "NO_LOCAL_MODEL") setNoModel(true);
-      else setError(err instanceof Error ? err.message : "Chat failed");
+      else setError(messageOf(err, "Chat failed"));
     } finally {
       setBusy(false);
     }

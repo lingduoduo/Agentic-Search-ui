@@ -1,11 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getDataset, getDatasetDocuments, getDatasets, getDocumentsStatus } from "../services/api";
 import type { DatasetDocumentView, DatasetView, DocumentBatchView, Paginator } from "../models";
+import { messageOf } from "../utils/request";
 
 export const PAGE_SIZE = 20;
-
-const messageOf = (cause: unknown, fallback: string) =>
-  cause instanceof Error ? cause.message : fallback;
 
 /**
  * The dataset list, a page at a time. A new search word starts again from page

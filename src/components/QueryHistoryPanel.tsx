@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { getAuditSummary, getQueryHistory } from "../services/api";
 import type { AuditSummary, QueryHistoryItem, QueryHistoryPage } from "../models";
+import { messageOf } from "../utils/request";
 
 const PAGE_SIZE = 20;
 
@@ -95,7 +96,7 @@ export function QueryHistoryPanel() {
       .then(setPage)
       .catch((e) => {
         if (e instanceof DOMException && e.name === "AbortError") return;
-        setError(e instanceof Error ? e.message : "Failed to load history");
+        setError(messageOf(e, "Failed to load history"));
       })
       .finally(() => setLoading(false));
     return () => controller.abort();
